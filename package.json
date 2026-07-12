@@ -28,10 +28,11 @@
 	"scripts": {
 		"build": "vp pack",
 		"dev": "vp pack --watch",
+		"lint": "vp lint",
 		"test": "vitest run --config vitest.config.ts",
 		"test:integration": "node .tests/build-fixture.ts",
 		"check": "vp check",
-		"release:check": "vp run check && vp run test && vp run test:integration && vp run build && publint && attw --profile esm-only --pack .",
+		"release:check": "vp run lint && vp run check && vp run test && vp run test:integration && vp run build && publint && attw --profile esm-only --pack .",
 		"prepublishOnly": "vp run release:check"
 	},
 	"dependencies": {
