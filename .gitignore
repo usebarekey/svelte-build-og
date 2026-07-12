@@ -1,4 +1,9 @@
 node_modules
 .dist
+.svelte-kit
+.tests/fixtures/**/.svelte-kit
+.tests/fixtures/**/build
+**/src/.svelte-build-og
 *.log
+*.tgz
 .DS_Store

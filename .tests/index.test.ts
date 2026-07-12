@@ -1,6 +1,150 @@
-import { expect, test } from "vite-plus/test";
-import { fn } from "../src/index.ts";
+import { expect, it } from "@effect/vitest";
+import { Effect, Exit } from "effect";
+import sharp from "sharp";
+import { ImageEncoder, ImageEncoderLive } from "../src/encoder.ts";
+import { ExpandInputs, ResolveOptions, resolve_capture_path } from "../src/registry.ts";
+import { create_resolver } from "../src/runtime.ts";
 
-test("fn", () => {
-	expect(fn()).toBe("Hello, tsdown!");
+it.effect("resolves static and nested dynamic inputs", () =>
+	Effect.gen(function* () {
+		const options = yield* ResolveOptions({
+			format: { file: "png" },
+			input: {
+				docs: {
+					link: "/og/docs/[category]/[...slug]",
+					entries: () => [{ category: "ser", slug: "remote-functions/query" }],
+				},
+				home: "/og/home",
+			},
+		});
+
+		const expanded = yield* ExpandInputs(options);
+		expect(expanded).toEqual([
+			{
+				capture_path: "/og/docs/ser/remote-functions/query",
+				name: "docs",
+				output_path: "/og/docs/ser/remote-functions/query.png",
+			},
+			{ capture_path: "/og/home", name: "home", output_path: "/og/home.png" },
+		]);
+	}),
+);
+
+it("creates a named application resolver", () => {
+	const resolve = create_resolver(
+		{
+			extension: "webp",
+			inputs: {
+				docs: {
+					link: "/og/docs/[category]/[slug]",
+				},
+			},
+		},
+		(path) => `/base${path}`,
+	);
+
+	expect(resolve("docs", { category: "ser", slug: "intro" })).toBe(
+		"/base/og/docs/ser/intro.webp",
+	);
 });
+
+it("does not resolve inherited input names", () => {
+	const resolve = create_resolver(
+		{ extension: "png", inputs: { home: { link: "/og/home" } } },
+		(path) => path,
+	);
+	expect(() => resolve("toString")).toThrow('Unknown svelte-build-og input "toString"');
+});
+
+it("rejects missing and extra parameters", () => {
+	expect(() => resolve_capture_path("/og/[category]/[slug]", { category: "ser" })).toThrow(
+		'Missing route parameter "slug"',
+	);
+	expect(() => resolve_capture_path("/og/[slug]", { category: "ser", slug: "intro" })).toThrow(
+		"Unexpected route parameter",
+	);
+});
+
+it.effect("rejects path-normalizing static routes", () =>
+	Effect.gen(function* () {
+		for (const link of ["/og/%2e%2e/admin", "/og\\..\\admin"] as const) {
+			const exit = yield* Effect.exit(ResolveOptions({ input: { unsafe: link } }));
+			expect(Exit.isFailure(exit)).toBe(true);
+		}
+	}),
+);
+
+it.effect("rejects unsupported embedded route parameters", () =>
+	Effect.gen(function* () {
+		const exit = yield* Effect.exit(
+			ResolveOptions({
+				input: { post: { link: "/og/post-[slug]", entries: () => [{ slug: "intro" }] } },
+			}),
+		);
+		expect(Exit.isFailure(exit)).toBe(true);
+		expect(String(exit)).toContain("unsupported embedded");
+	}),
+);
+
+it("rejects path-normalizing route parameters", () => {
+	for (const value of [".", "..", "folder\\escape"] as const) {
+		expect(() => resolve_capture_path("/og/[slug]", { slug: value })).toThrow(
+			"unsafe path segment",
+		);
+	}
+});
+
+it("allows an omitted zero-or-more rest parameter", () => {
+	expect(resolve_capture_path("/og/[...slug]/card", {})).toBe("/og/card");
+	expect(resolve_capture_path("/og/[...slug=valid]/card", { slug: "one/two" })).toBe(
+		"/og/one/two/card",
+	);
+});
+
+it.effect("rejects duplicate generated outputs", () =>
+	Effect.gen(function* () {
+		const options = yield* ResolveOptions({
+			input: {
+				docs: {
+					link: "/og/[slug]",
+					entries: () => [{ slug: "intro" }, { slug: "intro" }],
+				},
+			},
+		});
+
+		const exit = yield* Effect.exit(ExpandInputs(options));
+		expect(Exit.isFailure(exit)).toBe(true);
+		expect(String(exit)).toContain("Multiple entries resolve");
+		expect(String(exit)).toContain("/og/intro.png");
+	}),
+);
+
+it.effect("encodes every configured output format", () =>
+	Effect.gen(function* () {
+		const encoder = yield* ImageEncoder;
+		const input = yield* Effect.tryPromise(() =>
+			sharp({
+				create: {
+					background: "#ff3366",
+					channels: 4,
+					height: 2,
+					width: 2,
+				},
+			})
+				.png()
+				.toBuffer(),
+		);
+
+		for (const format of [
+			{ file: "png", opts: { compressionLevel: 9 } },
+			{ file: "webp", opts: { quality: 80 } },
+			{ file: "avif", opts: { quality: 50 } },
+		] as const) {
+			const output = yield* encoder.Encode(input, format);
+			const metadata = yield* Effect.tryPromise(() => sharp(output).metadata());
+			expect(metadata.format).toBe(format.file === "avif" ? "heif" : format.file);
+			expect(metadata.width).toBe(2);
+			expect(metadata.height).toBe(2);
+		}
+	}).pipe(Effect.provide(ImageEncoderLive)),
+);
