@@ -1,0 +1,59 @@
+{
+	"name": "svelte-build-og",
+	"version": "0.1.0",
+	"description": "Generate Open Graph images from SvelteKit routes during development and build.",
+	"homepage": "https://github.com/usebarekey/svelte-build-og#readme",
+	"bugs": {
+		"url": "https://github.com/usebarekey/svelte-build-og/issues"
+	},
+	"license": "BSD-3-Clause",
+	"author": "Sander Sonstabo <sander@sonstabo.com>",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/usebarekey/svelte-build-og.git"
+	},
+	"files": [
+		".dist"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./.dist/index.d.ts",
+			"import": "./.dist/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "vp pack",
+		"dev": "vp pack --watch",
+		"test": "vp test",
+		"check": "vp check",
+		"prepublishOnly": "vp run build"
+	},
+	"devDependencies": {
+		"@sveltejs/kit": "^2.69.2",
+		"@types/node": "^26.1.1",
+		"bumpp": "^11.1.0",
+		"typescript": "^7.0.2",
+		"vite": "catalog:",
+		"vite-plus": "catalog:"
+	},
+	"peerDependencies": {
+		"@sveltejs/kit": "^2.0.0",
+		"vite": "^8.0.0"
+	},
+	"devEngines": {
+		"packageManager": {
+			"name": "pnpm",
+			"version": "11.12.0",
+			"onFail": "download"
+		}
+	},
+	"engines": {
+		"node": ">=20.19.0"
+	}
+}
