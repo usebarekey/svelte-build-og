@@ -1,9 +1,45 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit } from "effect";
+import type { Browser } from "playwright-core";
 import sharp from "sharp";
 import { ImageEncoder, ImageEncoderLive } from "../src/encoder.ts";
 import { ExpandInputs, ResolveOptions, resolve_capture_path } from "../src/registry.ts";
 import { create_resolver } from "../src/runtime.ts";
+
+it.effect("defaults to one capture page and preserves an injected browser", () =>
+	Effect.gen(function* () {
+		const browser = {
+			launch: () => Promise.resolve({} as Browser),
+		};
+		const options = yield* ResolveOptions({ browser, input: { home: "/og/home" } });
+
+		expect(options.browser).toBe(browser);
+		expect(options.capture.concurrency).toBe(1);
+	}),
+);
+
+it.effect("accepts a positive capture concurrency", () =>
+	Effect.gen(function* () {
+		const options = yield* ResolveOptions({
+			capture: { concurrency: 3 },
+			input: { home: "/og/home" },
+		});
+
+		expect(options.capture.concurrency).toBe(3);
+	}),
+);
+
+it.effect("rejects an invalid capture concurrency", () =>
+	Effect.gen(function* () {
+		for (const concurrency of [0, -1, 1.5]) {
+			const exit = yield* Effect.exit(
+				ResolveOptions({ capture: { concurrency }, input: { home: "/og/home" } }),
+			);
+			expect(Exit.isFailure(exit)).toBe(true);
+			expect(String(exit)).toContain("capture.concurrency must be a positive integer");
+		}
+	}),
+);
 
 it.effect("resolves static and nested dynamic inputs", () =>
 	Effect.gen(function* () {

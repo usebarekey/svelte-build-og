@@ -1,4 +1,26 @@
 import type { AvifOptions, PngOptions, WebpOptions } from "sharp";
+import type { Browser } from "playwright-core";
+
+/**
+ * Supplies the Playwright browser used for route capture.
+ *
+ * The plugin owns the returned browser and closes it when capture finishes.
+ *
+ * @since 0.2.0
+ */
+export type OgBrowserProvider = {
+	readonly launch: () => Promise<Browser>;
+};
+
+/**
+ * Controls how capture work is scheduled.
+ *
+ * @since 0.2.0
+ */
+export type OgCaptureOptions = {
+	/** Number of pages kept in the shared browser context. Defaults to one. */
+	readonly concurrency?: number;
+};
 
 /**
  * Route parameters supplied by an input's `entries` function.
@@ -42,6 +64,10 @@ export type OgFormat =
  * @since 0.1.0
  */
 export type OgOptions = {
+	/** Browser launcher. Defaults to locally installed Playwright Chromium. */
+	readonly browser?: OgBrowserProvider;
+	/** Capture scheduling and resource limits. */
+	readonly capture?: OgCaptureOptions;
 	/** Output encoding. Defaults to PNG without an additional Sharp pass. */
 	readonly format?: OgFormat;
 	/** Named routes available to the application-side `resolved` function. */
@@ -75,6 +101,10 @@ export type RouteParameter = {
 };
 
 export type NormalizedOptions = {
+	readonly browser: OgBrowserProvider;
+	readonly capture: {
+		readonly concurrency: number;
+	};
 	readonly format: OgFormat;
 	readonly input: Readonly<Record<string, NormalizedInput>>;
 	readonly size: {

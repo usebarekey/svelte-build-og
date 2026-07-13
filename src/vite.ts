@@ -1,11 +1,21 @@
 import { Effect } from "effect";
 import type { Plugin, ResolvedConfig, ViteDevServer } from "vite";
-import { GenerateBuildAssets, GenerateDevelopmentAsset } from "./generator.ts";
+import { create_development_generator, GenerateBuildAssets } from "./generator.ts";
 import { WriteGeneratedTypes } from "./generated-types.ts";
 import { ExpandInputs, ResolveOptions, to_runtime_manifest } from "./registry.ts";
 import type { ExpandedInput, NormalizedOptions, OgOptions } from "./types.ts";
 
-export type { OgEntries, OgEntry, OgFormat, OgInput, OgOptions } from "./types.ts";
+export { playwright_chromium, serverless_chromium } from "./browser.ts";
+export type { PlaywrightChromiumOptions, ServerlessChromiumRuntime } from "./browser.ts";
+export type {
+	OgBrowserProvider,
+	OgCaptureOptions,
+	OgEntries,
+	OgEntry,
+	OgFormat,
+	OgInput,
+	OgOptions,
+} from "./types.ts";
 
 const virtual_runtime_id = "\0svelte-build-og:runtime";
 
@@ -86,6 +96,7 @@ const ConfigureDevelopmentServer = (
 	server: ViteDevServer,
 	options: NormalizedOptions,
 	expanded: readonly ExpandedInput[],
+	generator: ReturnType<typeof create_development_generator>,
 ) =>
 	Effect.sync(() => {
 		const cache = new Map<string, Promise<Buffer>>();
@@ -113,8 +124,7 @@ const ConfigureDevelopmentServer = (
 					const origin = server.resolvedUrls?.local[0]?.replace(/\/$/, "");
 					if (!origin) throw new Error("Vite did not expose a local capture URL.");
 					const generated =
-						cache.get(input.output_path) ??
-						RunEffect(GenerateDevelopmentAsset(origin, input, options));
+						cache.get(input.output_path) ?? generator.generate(origin, input);
 					cache.set(input.output_path, generated);
 					void generated.catch(() => {
 						if (cache.get(input.output_path) === generated)
@@ -144,6 +154,12 @@ export const og = (options: OgOptions): Plugin => {
 	let config: ResolvedConfig;
 	let normalized: NormalizedOptions;
 	let expanded: readonly ExpandedInput[];
+	let close_development_generator: (() => Promise<void>) | undefined;
+	const close_development = async () => {
+		const close = close_development_generator;
+		close_development_generator = undefined;
+		if (close) await close();
+	};
 
 	return {
 		name: "svelte-build-og",
@@ -161,8 +177,13 @@ export const og = (options: OgOptions): Plugin => {
 			if (id === virtual_runtime_id) return create_virtual_runtime(normalized);
 		},
 		async configureServer(server) {
-			await RunEffect(ConfigureDevelopmentServer(server, normalized, expanded));
+			await close_development();
+			const generator = create_development_generator(normalized);
+			close_development_generator = generator.close;
+			server.httpServer?.once("close", () => void close_development());
+			await RunEffect(ConfigureDevelopmentServer(server, normalized, expanded, generator));
 		},
+		closeBundle: close_development,
 		async generateBundle() {
 			if (config.command !== "build" || this.environment.config.consumer !== "client") return;
 			const assets = await RunEffect(GenerateBuildAssets(config, expanded, normalized));

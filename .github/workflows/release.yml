@@ -4,8 +4,6 @@ on:
     push:
         branches:
             - initial-release
-        tags:
-            - "v*"
         paths:
             - package.json
             - .github/workflows/release.yml
@@ -67,11 +65,6 @@ jobs:
                     exit 0
                   fi
 
-                  if [ "${{ github.ref }}" = "refs/tags/${{ steps.resolve.outputs.tag_name }}" ]; then
-                    echo "should_release=true" >> "$GITHUB_OUTPUT"
-                    exit 0
-                  fi
-
                   if [ "${{ github.ref }}" != "refs/heads/initial-release" ]; then
                     echo "should_release=false" >> "$GITHUB_OUTPUT"
                     exit 0
@@ -95,7 +88,7 @@ jobs:
 
     release:
         needs: detect_release
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/initial-release' && needs.detect_release.outputs.should_release == 'true')
+        if: needs.detect_release.outputs.should_release == 'true'
         runs-on: ubuntu-latest
 
         steps:
@@ -146,17 +139,20 @@ jobs:
             - name: install_dependencies
               run: corepack pnpm install --frozen-lockfile
 
+            - name: validate_release_branch
+              shell: bash
+              run: |
+                  if [ "${{ github.ref }}" != "refs/heads/initial-release" ]; then
+                    echo "Releases must run from initial-release." >&2
+                    exit 1
+                  fi
+
             - name: resolve_release_meta
               id: release_meta
               shell: bash
               run: |
-                  if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-                    TAG="${{ github.ref_name }}"
-                    VERSION="${TAG#v}"
-                  else
-                    VERSION="${{ needs.detect_release.outputs.release_version }}"
-                    TAG="${{ needs.detect_release.outputs.tag_name }}"
-                  fi
+                  VERSION="${{ needs.detect_release.outputs.release_version }}"
+                  TAG="${{ needs.detect_release.outputs.tag_name }}"
 
                   PACKAGE_NAME="$(node -p "require('./package.json').name")"
 
@@ -177,36 +173,8 @@ jobs:
                     exit 1
                   fi
 
-            - name: ensure_tag_exists
-              if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-              shell: bash
-              run: |
-                  git fetch --tags
-
-                  if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
-                    echo "Tag $TAG_NAME already exists."
-                    exit 0
-                  fi
-
-                  git config user.name "github-actions[bot]"
-                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                  git tag "$TAG_NAME" "${GITHUB_SHA}"
-                  git push origin "$TAG_NAME"
-
-            - name: lint
-              run: corepack pnpm run lint
-
-            - name: check
-              run: corepack pnpm run check
-
-            - name: test
-              run: corepack pnpm run test
-
-            - name: test_integration
-              run: corepack pnpm run test:integration
-
-            - name: build
-              run: corepack pnpm run build
+            - name: verify_release
+              run: corepack pnpm run release:check:ci
 
             - name: publish_to_npm
               shell: bash
@@ -226,6 +194,26 @@ jobs:
                   fi
 
                   npm --force publish "$PACKAGE_TGZ" --access public --provenance
+
+            - name: ensure_tag_exists
+              shell: bash
+              run: |
+                  git fetch --tags
+
+                  if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
+                    TAG_SHA="$(git rev-list -n 1 "$TAG_NAME")"
+                    if [ "$TAG_SHA" != "${GITHUB_SHA}" ]; then
+                      echo "Tag $TAG_NAME points to $TAG_SHA instead of ${GITHUB_SHA}." >&2
+                      exit 1
+                    fi
+                    echo "Tag $TAG_NAME already points to this release commit."
+                    exit 0
+                  fi
+
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git tag "$TAG_NAME" "${GITHUB_SHA}"
+                  git push origin "$TAG_NAME"
 
             - name: create_or_update_release
               env:
