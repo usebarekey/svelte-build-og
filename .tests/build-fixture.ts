@@ -38,21 +38,10 @@ const BuildFixture = Effect.async<void, Error>((resume) => {
 });
 
 const CheckFixture = Effect.async<void, Error>((resume) => {
-	const child = spawn(
-		process.execPath,
-		[
-			tsgo_path,
-			"--project",
-			".generated/svelte-kit/tsconfig.json",
-			"--allowImportingTsExtensions",
-			"--noEmit",
-			"--skipLibCheck",
-		],
-		{
-			cwd: fixture_directory,
-			stdio: "inherit",
-		},
-	);
+	const child = spawn(process.execPath, [tsgo_path, "--project", "tsconfig.json", "--noEmit"], {
+		cwd: fixture_directory,
+		stdio: "inherit",
+	});
 
 	child.once("error", (cause) => resume(Effect.fail(cause)));
 	child.once("exit", (code) => {

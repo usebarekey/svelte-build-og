@@ -28,12 +28,13 @@
 	"scripts": {
 		"build": "vp pack",
 		"dev": "vp pack --watch",
-		"lint": "vp pack && vp lint",
+		"lint": "vp pack && vp run test:fixture:sync && vp lint",
 		"test": "vitest run --config vitest.config.ts",
+		"test:fixture:sync": "cd .tests/fixtures/app && svelte-kit sync",
 		"test:integration": "vp pack && node .tests/build-fixture.ts",
 		"test:integration:serverless": "vp pack && node .tests/build-serverless-fixture.ts",
-		"check": "vp pack && vp check",
-		"release:check": "vp run build && vp lint && vp check && vp run test && vp run test:integration && publint --pack=false && attw --profile esm-only --pack .",
+		"check": "vp pack && vp run test:fixture:sync && vp check",
+		"release:check": "vp run build && vp run test:fixture:sync && vp lint && vp check && vp run test && vp run test:integration && publint --pack=false && attw --profile esm-only --pack .",
 		"release:check:ci": "vp run release:check && vp run test:integration:serverless",
 		"prepublishOnly": "vp run release:check"
 	},
