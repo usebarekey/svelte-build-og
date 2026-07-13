@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { posix, win32 } from "node:path";
 import { playwright_chromium } from "./browser.ts";
 import { ConfigurationError } from "./errors.ts";
 import type {
@@ -15,6 +16,13 @@ const optional_parameter_pattern = /^\[\[([A-Za-z_][A-Za-z0-9_]*)(?:=[^\]]+)?\]\
 const rest_parameter_pattern = /^\[\.\.\.([A-Za-z_][A-Za-z0-9_]*)(?:=[^\]]+)?\]$/;
 
 const fail_configuration = (message: string) => Effect.fail(new ConfigurationError({ message }));
+
+const windows_drive_path_pattern = /^[A-Za-z]:/;
+const is_project_relative_path = (path: string) =>
+	!posix.isAbsolute(path) &&
+	!win32.isAbsolute(path) &&
+	!windows_drive_path_pattern.test(path) &&
+	!path.split(/[/\\]/).includes("..");
 
 const is_unsafe_path_segment = (segment: string) =>
 	segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\");
@@ -79,8 +87,25 @@ export const ResolveOptions = (options: OgOptions) =>
 		}
 
 		const sveltekit_out_dir = options.sveltekit_out_dir ?? ".svelte-kit";
-		if (typeof sveltekit_out_dir !== "string" || sveltekit_out_dir.length === 0) {
-			return yield* fail_configuration("sveltekit_out_dir must be a non-empty string.");
+		if (
+			typeof sveltekit_out_dir !== "string" ||
+			sveltekit_out_dir.length === 0 ||
+			!is_project_relative_path(sveltekit_out_dir)
+		) {
+			return yield* fail_configuration(
+				"sveltekit_out_dir must be a non-empty path inside the Vite root.",
+			);
+		}
+
+		const legacy_types_file = options.types_file ?? "src/.svelte-build-og/generated.d.ts";
+		if (
+			typeof legacy_types_file !== "string" ||
+			legacy_types_file.length === 0 ||
+			!is_project_relative_path(legacy_types_file)
+		) {
+			return yield* fail_configuration(
+				"types_file must identify a 0.2 generated declaration inside the Vite root.",
+			);
 		}
 
 		const normalized_input: Record<string, NormalizedInput> = Object.create(null);
@@ -167,6 +192,7 @@ export const ResolveOptions = (options: OgOptions) =>
 			capture: { concurrency },
 			format,
 			input: normalized_input,
+			legacy_types_file,
 			size: { height: size.y, width: size.x },
 			sveltekit_out_dir,
 		} satisfies NormalizedOptions;

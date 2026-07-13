@@ -143,7 +143,7 @@ og({
 
 The directory is resolved from the Vite root and should remain excluded from version control alongside the rest of SvelteKit's generated output.
 
-On the first Vite start after upgrading from 0.2, build-og removes its old `src/.svelte-build-og/generated.d.ts` declaration after the replacement has been written. Remove the obsolete ignore rule from the project as part of the upgrade.
+On the first Vite start after upgrading from 0.2, build-og removes its old declaration after the replacement has been written. The former default `src/.svelte-build-og/generated.d.ts` is detected automatically. If 0.2 used a custom `types_file`, leave that option in place for the first successful 0.3 start so build-og can remove it, then remove the option and the obsolete ignore rule.
 
 ## Capture lifecycle
 

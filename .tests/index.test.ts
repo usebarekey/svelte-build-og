@@ -15,6 +15,7 @@ it.effect("defaults to one capture page and preserves an injected browser", () =
 
 		expect(options.browser).toBe(browser);
 		expect(options.capture.concurrency).toBe(1);
+		expect(options.legacy_types_file).toBe("src/.svelte-build-og/generated.d.ts");
 		expect(options.sveltekit_out_dir).toBe(".svelte-kit");
 	}),
 );
@@ -25,7 +26,33 @@ it.effect("rejects an empty SvelteKit output directory", () =>
 			ResolveOptions({ input: { home: "/og/home" }, sveltekit_out_dir: "" }),
 		);
 		expect(Exit.isFailure(exit)).toBe(true);
-		expect(String(exit)).toContain("sveltekit_out_dir must be a non-empty string");
+		expect(String(exit)).toContain("sveltekit_out_dir must be a non-empty path inside");
+	}),
+);
+
+it.effect("rejects generated directories outside the Vite root", () =>
+	Effect.gen(function* () {
+		for (const sveltekit_out_dir of ["../.svelte-kit", "/tmp/.svelte-kit", "D:outside"]) {
+			const exit = yield* Effect.exit(
+				ResolveOptions({ input: { home: "/og/home" }, sveltekit_out_dir }),
+			);
+			expect(Exit.isFailure(exit)).toBe(true);
+			expect(String(exit)).toContain("sveltekit_out_dir must be a non-empty path inside");
+		}
+	}),
+);
+
+it.effect("rejects legacy declaration cleanup outside the Vite root", () =>
+	Effect.gen(function* () {
+		for (const types_file of ["../generated.d.ts", "D:generated.d.ts"]) {
+			const exit = yield* Effect.exit(
+				ResolveOptions({ input: { home: "/og/home" }, types_file }),
+			);
+			expect(Exit.isFailure(exit)).toBe(true);
+			expect(String(exit)).toContain(
+				"types_file must identify a 0.2 generated declaration inside",
+			);
+		}
 	}),
 );
 

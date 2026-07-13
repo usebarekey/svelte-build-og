@@ -3,8 +3,6 @@ import { mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { NormalizedOptions, RouteParameter } from "./types.ts";
 
-const legacy_generated_types_file = "src/.svelte-build-og/generated.d.ts";
-
 const render_parameters = (parameters: readonly RouteParameter[]) =>
 	parameters.length === 0
 		? "never"
@@ -60,7 +58,7 @@ export const WriteGeneratedTypes = (root: string, options: NormalizedOptions) =>
 			yield* Effect.tryPromise(() => writeFile(output_path, content, "utf8"));
 		}
 
-		const legacy_path = resolve(root, legacy_generated_types_file);
+		const legacy_path = resolve(root, options.legacy_types_file);
 		yield* Effect.tryPromise(() => rm(legacy_path, { force: true }));
 		yield* Effect.tryPromise(() => rmdir(dirname(legacy_path))).pipe(Effect.ignore);
 		return output_path;
