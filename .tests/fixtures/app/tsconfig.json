@@ -1,8 +1,13 @@
 {
-	"extends": "./.generated/svelte-kit/tsconfig.json",
+	"extends": "../../../tsconfig.json",
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,
-		"skipLibCheck": true,
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"paths": {
+			"svelte-build-og": ["../../../src/index.ts"]
+		},
 		"strict": true
-	}
+	},
+	"include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts", "svelte.config.ts"]
 }
