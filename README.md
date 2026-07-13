@@ -1,18 +1,21 @@
-# svelte-build-og
+<h1 align="center">svelte-build-og</h1>
 
-Generate Open Graph images from ordinary SvelteKit routes. You build the card with your normal components, CSS, fonts, and design tokens; the plugin captures selected routes in Chromium and emits the resulting images with the rest of the application.
+<p align="center">
+  <a href="https://www.npmjs.com/package/svelte-build-og">npm</a>
+  •
+  <a href="https://docs.barekey.dev/build-og">docs</a>
+</p>
 
-## Install
+---
+
+Build Open Graph images with the Svelte components, CSS, fonts, and design
+tokens already in your app.
 
 ```sh
-pnpm add --save-dev svelte-build-og
+pnpm add -D svelte-build-og
 ```
 
-Chromium is downloaded automatically on the first capture when it is not already available, so CI does not need a separate Playwright setup step or package-manager build-script approval.
-
-## Configure
-
-Add named inputs in `vite.config.ts`. A static input is just a route. A dynamic input uses SvelteKit's full-segment `[param]`, `[[param]]`, or `[...param]` syntax, including matchers, and an `entries` function to select every image that should exist after the build. Embedded forms such as `post-[slug]` are not supported in 0.1.
+Register the routes that should become images in `vite.config.ts`:
 
 ```ts
 import { sveltekit } from "@sveltejs/kit/vite";
@@ -25,56 +28,23 @@ export default defineConfig({
 		og({
 			input: {
 				home: "/og/home",
-				docs: {
-					link: "/og/docs/[category]/[slug]",
-					entries: () => [
-						{ category: "ser", slug: "intro" },
-						{ category: "ser", slug: "installation" },
-					],
-				},
-				post: {
-					link: "/og/blog/[year]/[...slug]",
-					entries: async () => [{ year: "2026", slug: "releases/svelte-build-og" }],
+				article: {
+					link: "/og/article/[slug]",
+					entries: () => [{ slug: "hello-world" }],
 				},
 			},
-			format: { file: "png", opts: { compressionLevel: 9 } },
 			size: { x: 1200, y: 630 },
 		}),
 	],
 });
 ```
 
-`entries` can fill any number of dynamic route layers, including rest parameters such as `[...slug]`. Each returned object creates one output image at the resolved route plus the selected extension.
+Build `/og/home` and `/og/article/[slug]` as ordinary SvelteKit routes. Static
+inputs produce one image, while each object returned by a dynamic input's
+`entries` function produces an image at the resolved route.
 
-The format is a discriminated object, so `opts` is typed as the corresponding [Sharp](https://sharp.pixelplumbing.com/api-output/) PNG, WebP, or AVIF options:
-
-```ts
-format: { file: "webp", opts: { quality: 84, effort: 5 } }
-```
-
-Chromium always captures a PNG first. Sharp only performs the configured output encoding afterward.
-
-## Resolve an image
-
-Import `resolved` from the package root. The plugin generates types from the named inputs, so each name accepts only its own route parameters.
-
-```svelte
-<script lang="ts">
-	import { resolved } from "svelte-build-og";
-
-	const image = resolved("docs", { category: "ser", slug: "intro" });
-</script>
-
-<img src={image} alt="SER introduction card" />
-```
-
-Static inputs do not take a parameters object:
-
-```ts
-const image = resolved("home");
-```
-
-`resolved` respects SvelteKit's configured base and asset paths. It returns a path because that is what `<img>` expects; Open Graph metadata normally needs an absolute URL, so resolve it against the current page URL:
+Import `resolved` from the package root to use those images with generated,
+input-specific parameter types:
 
 ```svelte
 <script lang="ts">
@@ -82,7 +52,7 @@ const image = resolved("home");
 	import { resolved } from "svelte-build-og";
 
 	const image = new URL(
-		resolved("docs", { category: "ser", slug: "intro" }),
+		resolved("article", { slug: "hello-world" }),
 		page.url,
 	).href;
 </script>
@@ -93,41 +63,41 @@ const image = resolved("home");
 </svelte:head>
 ```
 
-For a prerendered application, set SvelteKit's `kit.prerender.origin` to the production origin so that absolute metadata URLs are generated correctly.
+`resolved` respects SvelteKit's configured base and asset paths. Open Graph
+metadata needs an absolute URL, so the example resolves the generated path
+against the current page URL. Prerendered applications should also configure
+`kit.prerender.origin` with their production origin.
 
-## Generated types
+## Routes and output
 
-The default declaration is `src/.svelte-build-og/generated.d.ts`. It is refreshed whenever Vite resolves the configuration and can be ignored:
+Dynamic inputs support full-segment `[param]`, `[[param]]`, and `[...param]`
+routes, including matcher suffixes. Embedded parameters such as `post-[slug]`
+are not supported. PNG is the default output; WebP and AVIF are available with
+their corresponding Sharp encoding options.
 
-```gitignore
-src/.svelte-build-og
-```
-
-Use `types_file` when the project needs a different generated location:
-
-```ts
-og({
-	types_file: "src/generated/svelte-build-og.d.ts",
-	input: {
-		home: "/og/home",
-	},
-});
-```
+The plugin writes generated types to `src/.svelte-build-og/generated.d.ts` by
+default. Add `src/.svelte-build-og` to `.gitignore`, or use `types_file` to choose
+a different location.
 
 ## Capture lifecycle
 
-In development, generated image paths are served by Vite and captured lazily. Results remain cached until a watched file is added, changed, or removed. During a production build, the plugin starts an internal local Vite server in the build's configured mode, waits for `document.fonts.ready` and two animation frames, captures the configured viewport with animations disabled, encodes the selected format, and emits each image into Vite's client output.
+During development, Vite captures configured image paths lazily and caches each
+result until a watched file changes. During a client build, the plugin starts an
+internal Vite server in the selected mode, captures every configured output,
+and emits the encoded files with the application.
 
-Only routes returned by `entries` are emitted. The internal renderer uses Vite's serve command, so capture routes should not branch on `$app/environment.building` or install behavior that exists only in build-specific Vite hooks. Keep them deterministic and make any remote data they need available in the selected mode.
+Chromium is installed automatically when the first capture cannot find it. Each
+page must return a successful response; capture waits for `document.fonts.ready`
+and two animation frames before taking a viewport-sized PNG with animations
+disabled. Sharp performs any configured PNG, WebP, or AVIF encoding afterward.
 
-## Development
+Keep capture routes deterministic and available in Vite's serve mode. The
+internal renderer does not run with `$app/environment.building`, and changing
+the set returned by `entries` requires a Vite restart.
 
-```sh
-vp install
-vp check
-vp run test
-vp run test:integration
-vp pack
-```
+Requires Node.js 20.19 or newer, SvelteKit 2.26 through 2.x, and Vite 8.
+
+Visit the **[docs](https://docs.barekey.dev/build-og)** for route parameters,
+generated types, encoding options, capture behavior, and troubleshooting.
 
 Licensed under BSD-3-Clause.
