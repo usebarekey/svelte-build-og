@@ -78,6 +78,11 @@ export const ResolveOptions = (options: OgOptions) =>
 			return yield* fail_configuration("capture.concurrency must be a positive integer.");
 		}
 
+		const sveltekit_out_dir = options.sveltekit_out_dir ?? ".svelte-kit";
+		if (typeof sveltekit_out_dir !== "string" || sveltekit_out_dir.length === 0) {
+			return yield* fail_configuration("sveltekit_out_dir must be a non-empty string.");
+		}
+
 		const normalized_input: Record<string, NormalizedInput> = Object.create(null);
 
 		for (const [name, input] of Object.entries(options.input)) {
@@ -163,7 +168,7 @@ export const ResolveOptions = (options: OgOptions) =>
 			format,
 			input: normalized_input,
 			size: { height: size.y, width: size.x },
-			types_file: options.types_file ?? "src/.svelte-build-og/generated.d.ts",
+			sveltekit_out_dir,
 		} satisfies NormalizedOptions;
 	});
 

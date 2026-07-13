@@ -2,6 +2,7 @@ import chromium from "@sparticuz/chromium";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { og, serverless_chromium } from "svelte-build-og/vite";
 import { defineConfig, type Plugin } from "vite";
+import { sveltekit_out_dir } from "./build-config.ts";
 
 const browser =
 	process.env.BUILD_OG_BROWSER === "serverless" ? serverless_chromium(chromium) : undefined;
@@ -42,6 +43,7 @@ export default defineConfig({
 				retry: "/og/retry",
 			},
 			size: { x: 600, y: 315 },
+			sveltekit_out_dir,
 		}),
 	],
 });

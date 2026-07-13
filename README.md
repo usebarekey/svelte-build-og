@@ -118,22 +118,32 @@ For a prerendered application, set SvelteKit's `kit.prerender.origin` to the pro
 
 ## Generated types
 
-The default declaration is `src/.svelte-build-og/generated.d.ts`. It is refreshed whenever Vite resolves the configuration and can be ignored:
+The generated declaration lives at `.svelte-kit/svelte-build-og/generated.d.ts`. Register it through SvelteKit's generated TypeScript configuration so the declaration remains visible without putting generated files in application source:
 
-```gitignore
-src/.svelte-build-og
+```ts
+import { include_og_types } from "svelte-build-og/vite";
+
+const sveltekit_config = {
+	kit: {
+		typescript: { config: include_og_types },
+	},
+};
 ```
 
-Use `types_file` when the project needs a different generated location:
+If the application changes SvelteKit's `kit.outDir`, pass the same directory to `sveltekit_out_dir`:
 
 ```ts
 og({
-	types_file: "src/generated/svelte-build-og.d.ts",
 	input: {
 		home: "/og/home",
 	},
+	sveltekit_out_dir: ".generated/svelte-kit",
 });
 ```
+
+The directory is resolved from the Vite root and should remain excluded from version control alongside the rest of SvelteKit's generated output.
+
+On the first Vite start after upgrading from 0.2, build-og removes its old `src/.svelte-build-og/generated.d.ts` declaration after the replacement has been written. Remove the obsolete ignore rule from the project as part of the upgrade.
 
 ## Capture lifecycle
 

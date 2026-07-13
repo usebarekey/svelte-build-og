@@ -1,6 +1,6 @@
 {
 	"name": "svelte-build-og",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Generate Open Graph images from SvelteKit routes during development and build.",
 	"homepage": "https://github.com/usebarekey/svelte-build-og#readme",
 	"bugs": {

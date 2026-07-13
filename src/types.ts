@@ -77,8 +77,8 @@ export type OgOptions = {
 		readonly x: number;
 		readonly y: number;
 	};
-	/** Generated declaration location relative to the Vite root. */
-	readonly types_file?: string;
+	/** SvelteKit's `kit.outDir` relative to the Vite root. Defaults to `.svelte-kit`. */
+	readonly sveltekit_out_dir?: string;
 };
 
 export type RuntimeInput = {
@@ -111,7 +111,7 @@ export type NormalizedOptions = {
 		readonly height: number;
 		readonly width: number;
 	};
-	readonly types_file: string;
+	readonly sveltekit_out_dir: string;
 };
 
 export type ExpandedInput = {

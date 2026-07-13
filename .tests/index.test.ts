@@ -15,6 +15,17 @@ it.effect("defaults to one capture page and preserves an injected browser", () =
 
 		expect(options.browser).toBe(browser);
 		expect(options.capture.concurrency).toBe(1);
+		expect(options.sveltekit_out_dir).toBe(".svelte-kit");
+	}),
+);
+
+it.effect("rejects an empty SvelteKit output directory", () =>
+	Effect.gen(function* () {
+		const exit = yield* Effect.exit(
+			ResolveOptions({ input: { home: "/og/home" }, sveltekit_out_dir: "" }),
+		);
+		expect(Exit.isFailure(exit)).toBe(true);
+		expect(String(exit)).toContain("sveltekit_out_dir must be a non-empty string");
 	}),
 );
 
