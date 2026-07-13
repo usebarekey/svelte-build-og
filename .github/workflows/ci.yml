@@ -1,0 +1,39 @@
+name: ci
+
+on:
+    pull_request:
+    push:
+        branches:
+            - initial-release
+
+permissions:
+    contents: read
+
+jobs:
+    verify:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: checkout
+              uses: actions/checkout@v4
+
+            - name: setup_node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+
+            - name: enable_corepack
+              run: corepack enable
+
+            - name: install_vite_plus
+              shell: bash
+              run: |
+                  curl -fsSL https://vite.plus | bash
+                  echo "$HOME/.vite-plus/bin" >> "$GITHUB_PATH"
+                  echo "$HOME/.vite-plus/current/bin" >> "$GITHUB_PATH"
+
+            - name: install_dependencies
+              run: corepack pnpm install --frozen-lockfile
+
+            - name: verify
+              run: corepack pnpm run release:check:ci

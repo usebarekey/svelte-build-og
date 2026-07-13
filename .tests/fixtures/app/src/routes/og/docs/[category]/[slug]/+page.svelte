@@ -1,10 +1,10 @@
 <script lang="ts">
-	let { params } = $props();
+	let { data, params } = $props();
 </script>
 
 <main>
 	<p>{params.category}</p>
-	<h1>{params.slug}</h1>
+	<h1>{data.title}</h1>
 </main>
 
 <style>

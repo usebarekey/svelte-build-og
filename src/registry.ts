@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { playwright_chromium } from "./browser.ts";
 import { ConfigurationError } from "./errors.ts";
 import type {
 	ExpandedInput,
@@ -65,6 +66,16 @@ export const ResolveOptions = (options: OgOptions) =>
 		}
 		if (!Number.isInteger(size.y) || size.y <= 0) {
 			return yield* fail_configuration("size.y must be a positive integer.");
+		}
+
+		const browser = options.browser ?? playwright_chromium();
+		if (!browser || typeof browser !== "object" || typeof browser.launch !== "function") {
+			return yield* fail_configuration("browser must provide a launch function.");
+		}
+
+		const concurrency = options.capture?.concurrency ?? 1;
+		if (!Number.isInteger(concurrency) || concurrency <= 0) {
+			return yield* fail_configuration("capture.concurrency must be a positive integer.");
 		}
 
 		const normalized_input: Record<string, NormalizedInput> = Object.create(null);
@@ -147,6 +158,8 @@ export const ResolveOptions = (options: OgOptions) =>
 		}
 
 		return {
+			browser,
+			capture: { concurrency },
 			format,
 			input: normalized_input,
 			size: { height: size.y, width: size.x },

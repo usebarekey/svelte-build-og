@@ -1,6 +1,6 @@
 {
 	"name": "svelte-build-og",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Generate Open Graph images from SvelteKit routes during development and build.",
 	"homepage": "https://github.com/usebarekey/svelte-build-og#readme",
 	"bugs": {
@@ -28,11 +28,13 @@
 	"scripts": {
 		"build": "vp pack",
 		"dev": "vp pack --watch",
-		"lint": "vp lint",
+		"lint": "vp pack && vp lint",
 		"test": "vitest run --config vitest.config.ts",
-		"test:integration": "node .tests/build-fixture.ts",
-		"check": "vp check",
-		"release:check": "vp run lint && vp run check && vp run test && vp run test:integration && vp run build && publint && attw --profile esm-only --pack .",
+		"test:integration": "vp pack && node .tests/build-fixture.ts",
+		"test:integration:serverless": "vp pack && node .tests/build-serverless-fixture.ts",
+		"check": "vp pack && vp check",
+		"release:check": "vp run build && vp lint && vp check && vp run test && vp run test:integration && publint --pack=false && attw --profile esm-only --pack .",
+		"release:check:ci": "vp run release:check && vp run test:integration:serverless",
 		"prepublishOnly": "vp run release:check"
 	},
 	"dependencies": {
@@ -43,12 +45,14 @@
 	"devDependencies": {
 		"@arethetypeswrong/cli": "0.18.5",
 		"@effect/vitest": "0.29.0",
+		"@sparticuz/chromium": "149.0.0",
 		"@sveltejs/adapter-static": "^3.0.10",
 		"@sveltejs/kit": "^2.69.2",
 		"@sveltejs/vite-plugin-svelte": "^7.0.0",
 		"@types/node": "^26.1.1",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"bumpp": "^11.1.0",
+		"mdsvex": "^0.12.7",
 		"publint": "0.3.21",
 		"svelte": "^5.0.0",
 		"typescript": "^7.0.2",

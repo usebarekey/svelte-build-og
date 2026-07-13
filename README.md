@@ -8,11 +8,11 @@ Generate Open Graph images from ordinary SvelteKit routes. You build the card wi
 pnpm add --save-dev svelte-build-og
 ```
 
-Chromium is downloaded automatically on the first capture when it is not already available, so CI does not need a separate Playwright setup step or package-manager build-script approval.
+Chromium is downloaded automatically on the first capture on machines with a writable browser cache. Read-only and serverless environments need an explicit browser provider.
 
 ## Configure
 
-Add named inputs in `vite.config.ts`. A static input is just a route. A dynamic input uses SvelteKit's full-segment `[param]`, `[[param]]`, or `[...param]` syntax, including matchers, and an `entries` function to select every image that should exist after the build. Embedded forms such as `post-[slug]` are not supported in 0.1.
+Add named inputs in `vite.config.ts`. A static input is just a route. A dynamic input uses SvelteKit's full-segment `[param]`, `[[param]]`, or `[...param]` syntax, including matchers, and an `entries` function to select every image that should exist after the build. Embedded forms such as `post-[slug]` are not supported.
 
 ```ts
 import { sveltekit } from "@sveltejs/kit/vite";
@@ -41,6 +41,27 @@ export default defineConfig({
 			size: { x: 1200, y: 630 },
 		}),
 	],
+});
+```
+
+The default capture concurrency is one. Raise it only when the target environment has enough memory for multiple pages in the shared browser context:
+
+```ts
+og({
+	capture: { concurrency: 2 },
+	input: { home: "/og/home" },
+});
+```
+
+For Vercel and other serverless environments, install `@sparticuz/chromium` and use the official adapter instead of relying on Playwright's installer:
+
+```ts
+import chromium from "@sparticuz/chromium";
+import { og, serverless_chromium } from "svelte-build-og/vite";
+
+og({
+	browser: serverless_chromium(chromium),
+	input: { home: "/og/home" },
 });
 ```
 
@@ -116,7 +137,7 @@ og({
 
 ## Capture lifecycle
 
-In development, generated image paths are served by Vite and captured lazily. Results remain cached until a watched file is added, changed, or removed. During a production build, the plugin starts an internal local Vite server in the build's configured mode, waits for `document.fonts.ready` and two animation frames, captures the configured viewport with animations disabled, encodes the selected format, and emits each image into Vite's client output.
+In development, generated image paths are served by Vite and captured lazily. Results remain cached until a watched file is added, changed, or removed. During a production build, the plugin starts an internal local Vite server, warms every capture route serially, and waits for Vite's client and SSR dependency requests to settle. A route that fails during cold preparation is retried once after Vite becomes idle. Pages share one browser context and are reused up to the configured concurrency. Capture waits for `document.fonts.ready` and two animation frames, takes the viewport-sized PNG with animations disabled, encodes the selected format, and emits each image into Vite's client output.
 
 Only routes returned by `entries` are emitted. The internal renderer uses Vite's serve command, so capture routes should not branch on `$app/environment.building` or install behavior that exists only in build-specific Vite hooks. Keep them deterministic and make any remote data they need available in the selected mode.
 
