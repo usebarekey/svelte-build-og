@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { NormalizedOptions, RouteParameter } from "./types.ts";
 
@@ -47,14 +47,19 @@ export const render_generated_types = (options: NormalizedOptions) =>
 
 export const WriteGeneratedTypes = (root: string, options: NormalizedOptions) =>
 	Effect.gen(function* () {
-		const output_path = resolve(root, options.types_file);
+		const sveltekit_directory = resolve(root, options.sveltekit_out_dir);
+		const output_path = resolve(sveltekit_directory, "svelte-build-og/generated.d.ts");
 		const content = render_generated_types(options);
 		const current = yield* Effect.tryPromise(() => readFile(output_path, "utf8")).pipe(
 			Effect.catchAll(() => Effect.succeed("")),
 		);
-		if (current === content) return output_path;
+		if (current !== content) {
+			yield* Effect.tryPromise(() => mkdir(dirname(output_path), { recursive: true }));
+			yield* Effect.tryPromise(() => writeFile(output_path, content, "utf8"));
+		}
 
-		yield* Effect.tryPromise(() => mkdir(dirname(output_path), { recursive: true }));
-		yield* Effect.tryPromise(() => writeFile(output_path, content, "utf8"));
+		const legacy_path = resolve(root, options.legacy_types_file);
+		yield* Effect.tryPromise(() => rm(legacy_path, { force: true }));
+		yield* Effect.tryPromise(() => rmdir(dirname(legacy_path))).pipe(Effect.ignore);
 		return output_path;
 	});

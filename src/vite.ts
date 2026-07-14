@@ -6,6 +6,7 @@ import { ExpandInputs, ResolveOptions, to_runtime_manifest } from "./registry.ts
 import type { ExpandedInput, NormalizedOptions, OgOptions } from "./types.ts";
 
 export { playwright_chromium, serverless_chromium } from "./browser.ts";
+export { include_og_types } from "./sveltekit-types.ts";
 export type { PlaywrightChromiumOptions, ServerlessChromiumRuntime } from "./browser.ts";
 export type {
 	OgBrowserProvider,
@@ -147,7 +148,7 @@ const ConfigureDevelopmentServer = (
  * Creates the SvelteKit OG image Vite plugin.
  *
  * @since 0.1.0
- * @param options Named capture inputs, output encoding, dimensions, and generated type location.
+ * @param options Named capture inputs, output encoding, dimensions, and SvelteKit output location.
  * @returns A Vite plugin that serves images in development and emits them during build.
  */
 export const og = (options: OgOptions): Plugin => {
